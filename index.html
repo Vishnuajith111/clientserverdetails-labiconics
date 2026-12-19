@@ -1090,9 +1090,9 @@ function slugifyInstanceKey(label, client){
 const APP_VERSION_DEFAULTS = {LIMS:['qa2','qa2.3','qa3.1','qa3.2','qa3.3'], IPQC:['v0'], QMS:['v0']};
 let appVersionsCustom = {};
 function appVersions(app){ const out=[...(APP_VERSION_DEFAULTS[app]||[])]; (appVersionsCustom[app]||[]).forEach(v=>{ if(!out.includes(v)) out.push(v); }); return out; }
-function swApps(client){ return (client.applicationTypes||[]).filter(a=>appVersions(a).length); }
+function swApps(client){ return (client.applicationTypes||[]).filter(a=>APP_TYPES.includes(a)); }
 function swText(client, inst){ inst=inst||{}; return swApps(client).map(a=>inst['sw_'+a]?a+': '+inst['sw_'+a]:'').filter(Boolean).join('; '); }
-const SW_TYPES = ['training','validation']; // builds that carry a Software instance (version)
+const SW_TYPES = ['training','validation','production']; // builds that carry a Software instance (version)
 const SERVER_CORE_FIELDS = [
   {key:'serverName', label:'Server username', type:'text'},
   {key:'serverIp', label:'Server IP', type:'text'},
@@ -2434,20 +2434,63 @@ function avatarHtml(client, size){
   }
   return `<div style="width:${size}px; height:${size}px; border-radius:6px; background:var(--panel-alt); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:${Math.round(size*0.4)}px; color:var(--text-dim); flex-shrink:0;">${initial}</div>`;
 }
+let tileMode = '2d';
+try{ const tm = localStorage.getItem('csv_tile_mode'); if(tm==='2d'||tm==='3d') tileMode = tm; }catch(e){}
+function ensureSidebarBar(){
+  if(document.getElementById('sbBar')) return;
+  const bar = document.createElement('div'); bar.className='sb-bar'; bar.id='sbBar';
+  bar.innerHTML = `<span class="sb-title">Clients<b id="sbCount"></b></span>
+    <div class="chart-dimension-toggle sb-toggle" id="tileModeToggle" title="Tile style">
+      <div class="dim-slider"></div>
+      <button class="dim-btn" data-tm="2d" type="button">2D</button>
+      <button class="dim-btn" data-tm="3d" type="button">3D</button>
+    </div>`;
+  const sb_ = document.getElementById('sidebar'); sb_.insertBefore(bar, document.getElementById('sidebarList'));
+  bar.querySelectorAll('[data-tm]').forEach(b=>b.addEventListener('click',()=>{
+    tileMode = b.dataset.tm; try{ localStorage.setItem('csv_tile_mode', tileMode); }catch(e){}
+    renderSidebar();
+  }));
+  const list = document.getElementById('sidebarList');
+  list.addEventListener('pointermove', e=>{
+    if(tileMode!=='3d' || e.pointerType==='touch') return;
+    const t = e.target.closest('.ctile'); if(!t) return;
+    const r = t.getBoundingClientRect(), x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+    t.style.setProperty('--ry', ((x-.5)*14).toFixed(1)+'deg'); t.style.setProperty('--rx', ((.5-y)*14).toFixed(1)+'deg');
+    t.style.setProperty('--mx', (x*100).toFixed(0)+'%'); t.style.setProperty('--my', (y*100).toFixed(0)+'%');
+  });
+  list.addEventListener('pointerout', e=>{
+    const t = e.target.closest('.ctile'); if(!t || t.contains(e.relatedTarget)) return;
+    t.style.removeProperty('--rx'); t.style.removeProperty('--ry');
+  });
+  list.addEventListener('keydown', e=>{
+    if((e.key==='Enter'||e.key===' ') && e.target.classList && e.target.classList.contains('client-item')){ e.preventDefault(); goToClientDetails(e.target.dataset.id); }
+  });
+}
 function renderSidebar(){
+  ensureSidebarBar();
   const list = document.getElementById('sidebarList');
   const items = filteredClients();
   document.getElementById('clientCountStat').textContent = clients.length + (clients.length===1?' client':' clients');
+  document.getElementById('sbCount').textContent = clients.length ? String(items.length===clients.length ? clients.length : items.length+'/'+clients.length) : '';
+  const tg = document.getElementById('tileModeToggle');
+  tg.querySelector('.dim-slider').classList.toggle('pos-3d', tileMode==='3d');
+  tg.querySelectorAll('[data-tm]').forEach(b=>b.classList.toggle('active', b.dataset.tm===tileMode));
+  list.className = 'tiles ' + (tileMode==='3d' ? 'is3d' : 'is2d');
   if(clients.length===0){ list.innerHTML='<div class="sidebar-empty">No clients yet.<br>Click "+ New client" to add your first one.</div>'; return; }
   if(items.length===0){ list.innerHTML='<div class="sidebar-empty">No matches.</div>'; return; }
-  list.innerHTML = items.map(c => `
-    <div class="client-item ${c.id===selectedClientId?'active':''}" data-id="${escapeHtml(c.id)}" style="display:flex; align-items:center; gap:10px;">
-      ${avatarHtml(c, 28)}
-      <div style="min-width:0;">
-        <div class="cname" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.name||'Untitled client')}</div>
-        <div class="ccount">${filledCount(c)}/${visibleInstanceTypes(c).length} instances set</div>
-      </div>
-    </div>`).join('');
+  list.innerHTML = items.map(c => {
+    const pct = computeCompletionPercent(c), col = completionColor(pct);
+    const vis = visibleInstanceTypes(c).length, apps = c.applicationTypes||[];
+    const chips = apps.slice(0,3).map(a=>`<span class="ct-chip">${escapeHtml(a)}</span>`).join('') + (apps.length>3?`<span class="ct-chip more">+${apps.length-3}</span>`:'');
+    return `
+    <div class="client-item ctile ${c.id===selectedClientId?'active':''}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="${escapeHtml(c.name||'Untitled client')}">
+      <div class="ct-top">${avatarHtml(c, 36)}<span class="ct-pct" style="color:${col}; border-color:${col};">${pct}%</span></div>
+      <div class="cname ct-name" title="${escapeHtml(c.name||'Untitled client')}">${escapeHtml(c.name||'Untitled client')}</div>
+      <div class="ct-apps">${chips || '<span class="ct-chip none">No apps</span>'}</div>
+      <div class="ct-meta"><span>Instances</span><b>${filledCount(c)}/${vis}</b></div>
+      <div class="ct-bar"><i style="width:${pct}%; background:${col};"></i></div>
+    </div>`;
+  }).join('');
   list.querySelectorAll('.client-item').forEach(el=>{
     el.addEventListener('click', ()=>{ goToClientDetails(el.dataset.id); });
   });
@@ -2670,7 +2713,7 @@ function buildInstancePanesHTML(client){
     const swApp = swApps(client);
     const swHtml = !SW_TYPES.includes(t.key) ? '' : (swApp.length ? swApp.map(app=>{
       const cur = inst['sw_'+app]||''; const opts = appVersions(app); const all = cur && !opts.includes(cur) ? [...opts,cur] : opts;
-      return `<div class="form-row"><label class="field-label">${escapeHtml(app)} · Software instance</label><select class="hx-sel" id="field_${t.key}_sw_${escapeHtml(app)}" data-instance="${escapeHtml(t.key)}" data-field="sw_${escapeHtml(app)}"><option value="">— Select version —</option>${all.map(v=>`<option value="${escapeHtml(v)}" ${v===cur?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select></div>`;
+      return `<div class="form-row"><label class="field-label">${escapeHtml(app)} · Software instance</label><select class="hx-sel" id="field_${t.key}_sw_${escapeHtml(app)}" data-instance="${escapeHtml(t.key)}" data-field="sw_${escapeHtml(app)}"><option value="">${all.length?'— Select version —':'— No versions registered yet —'}</option>${all.map(v=>`<option value="${escapeHtml(v)}" ${v===cur?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>${all.length?'':'<div style="font-size:11px;color:var(--text-dim);margin-top:5px;">An admin can add versions for '+escapeHtml(app)+' under Manage versions.</div>'}</div>`;
     }).join('') : `<div class="form-row" style="font-size:12px;color:var(--text-dim);">Software instance: tick LIMS, IPQC or QMS under Application type(s) to choose a version.</div>`);
     return `<div class="instance-pane ${t.key===activeTab?'active':''}" data-pane="${escapeHtml(t.key)}">${modeToggleHtml}${urlHtml}${swHtml}${serverHtml}${sharedHtml}</div>`;
   }).join('');
@@ -3323,8 +3366,9 @@ checkExistingSession();
 <script>
 /* ================= SOFTWARE INSTANCE DASHBOARD, HOME EXTRAS, EXPORT ================= */
 let hxBuild = 'all';
+let hxVerType = 'doughnut';
 const HX_COLORS = ['#2E9BE0','#F2A93B','#2FBE85','#F1573F','#9B5DE5','#14B8B4','#F2884B','#E0468F','#5C7099','#A3B93A'];
-const HX_LABEL = {training:'Training', validation:'Validation'};
+const HX_LABEL = {training:'Training', validation:'Validation', production:'Production'};
 function hxCollect(filter){
   const map = {}, unset = [];
   clients.forEach(c=>{
@@ -3423,28 +3467,50 @@ function hxHomeExtras(){
     const max = Math.max(1, ...rows.map(r=>r.items.length), unset.length);
     panel.innerHTML = `
       <div class="chart-head"><h3>Software instance versions</h3>
-        <div class="hx-seg">${['all','training','validation'].map(k=>`<button data-b="${k}" class="${hxBuild===k?'active':''}">${k==='all'?'All builds':HX_LABEL[k]}</button>`).join('')}</div></div>
-      <div class="hx-ver-body">
-        <div class="hx-ver-chart"><canvas id="hxVerChart"></canvas></div>
-        <div class="hx-tiles">${rows.length||unset.length ? rows.map((r,i)=>`<button class="hx-tile" data-i="${i}" style="--tc:${HX_COLORS[i%HX_COLORS.length]};animation-delay:${i*.05}s"><div class="v">${escapeHtml(r.label)}</div><div class="n">${r.items.length}<small>customer${r.items.length===1?'':'s'}</small></div><i data-w="${Math.round(r.items.length/max*100)}"></i></button>`).join('')
+        <div class="hx-head-ctl">
+          <div class="hx-seg hx-seg-type">${[['doughnut','Donut'],['bar','Bars']].map(([k,l])=>`<button data-t="${k}" class="${hxVerType===k?'active':''}">${l}</button>`).join('')}</div>
+          <div class="chart-dimension-toggle hx-dim" id="hxDimToggle" title="Switch chart rendering mode">
+            <div class="dim-slider ${chartDimension==='3d'?'pos-3d':''}"></div>
+            <button class="dim-btn ${chartDimension==='2d'?'active':''}" data-dim="2d" type="button">2D</button>
+            <button class="dim-btn ${chartDimension==='3d'?'active':''}" data-dim="3d" type="button">3D</button>
+          </div>
+          <div class="hx-seg">${['all','training','validation','production'].map(k=>`<button data-b="${k}" class="${hxBuild===k?'active':''}">${k==='all'?'All builds':HX_LABEL[k]}</button>`).join('')}</div>
+        </div></div>
+      <div class="hx-ver-body ${chartDimension==='3d'?'is3d':''}">
+        ${chartDimension==='3d' ? '<div class="chart-3d-wrapper hx-ver-3d" id="hxVerChart3D"><div class="chart-3d-hint">drag to rotate · click to open</div></div>' : '<div class="hx-ver-chart"><canvas id="hxVerChart"></canvas></div>'}
+        <div class="hx-tiles ${chartDimension==='3d'?'t3d':''}">${rows.length||unset.length ? rows.map((r,i)=>`<button class="hx-tile" data-i="${i}" style="--tc:${HX_COLORS[i%HX_COLORS.length]};animation-delay:${i*.05}s"><div class="v">${escapeHtml(r.label)}</div><div class="n">${r.items.length}<small>customer${r.items.length===1?'':'s'}</small></div><i data-w="${Math.round(r.items.length/max*100)}"></i></button>`).join('')
           + (unset.length?`<button class="hx-tile unset" data-i="u"><div class="v">Not set</div><div class="n">${unset.length}<small>customer${unset.length===1?'':'s'}</small></div><i data-w="${Math.round(unset.length/max*100)}"></i></button>`:'')
-          : '<div class="hx-empty">No software instance versions entered yet. Add one when editing a client\'s Training or Validation build.</div>'}</div>
+          : '<div class="hx-empty">No software instance versions entered yet. Add one when editing a client\'s Training, Validation or Production build.</div>'}</div>
       </div>
       <div class="chart-hint">Click a version to see which customers are on it</div>`;
-    panel.querySelectorAll('.hx-seg button').forEach(b=>b.addEventListener('click',()=>{ hxBuild=b.dataset.b; draw(); }));
+    panel.querySelectorAll('.hx-seg button[data-b]').forEach(b=>b.addEventListener('click',()=>{ hxBuild=b.dataset.b; draw(); }));
+    panel.querySelectorAll('.hx-seg button[data-t]').forEach(b=>b.addEventListener('click',()=>{ hxVerType=b.dataset.t; draw(); }));
+    panel.querySelectorAll('#hxDimToggle .dim-btn').forEach(b=>b.addEventListener('click',()=>setChartDimension(b.dataset.dim)));
     panel.querySelectorAll('.hx-tile').forEach(t=>t.addEventListener('click',()=>{
       if(t.dataset.i==='u') return hxShowClients('Version not set', unset);
       const r = rows[+t.dataset.i]; hxShowClients('Version ' + r.label, r.items);
     }));
     requestAnimationFrame(()=>requestAnimationFrame(()=>panel.querySelectorAll('.hx-tile i').forEach(i=>i.style.width=i.dataset.w+'%')));
-    if(rows.length && window.Chart){
+    if(dashboard3D.versions){ try{ dashboard3D.versions.dispose(); }catch(e){} dashboard3D.versions = null; }
+    if(rows.length && chartDimension==='3d'){
+      const wrap3 = document.getElementById('hxVerChart3D');
+      if(typeof THREE === 'undefined' || !wrap3){ if(wrap3) chartRenderError(wrap3, 'three.js failed to load.'); }
+      else{
+        try{
+          dashboard3D.versions = create3DChart(wrap3, { type: hxVerType==='bar'?'bar':'doughnut', labels: rows.map(r=>r.label), data: rows.map(r=>r.items.length), colors: rows.map((r,i)=>HX_COLORS[i%HX_COLORS.length]), valueMode:'count',
+            onPick: lbl=>{ const r = rows.find(x=>x.label===lbl); if(r) hxShowClients('Version '+r.label, r.items); } });
+        }catch(err){ console.error(err); chartRenderError(wrap3, '3D view could not start on this device — switch to 2D.'); }
+      }
+    } else if(rows.length && window.Chart && document.getElementById('hxVerChart')){
+      const isBar = hxVerType==='bar';
       dashboardCharts.versions = new Chart(document.getElementById('hxVerChart'), {
-        type:'doughnut',
-        data:{labels:rows.map(r=>r.label), datasets:[{data:rows.map(r=>r.items.length), backgroundColor:rows.map((r,i)=>HX_COLORS[i%HX_COLORS.length]), borderColor:currentTheme==='light'?'#fff':'#161920', borderWidth:2, hoverOffset:8}]},
+        type: isBar?'bar':'doughnut',
+        data:{labels:rows.map(r=>r.label), datasets:[{data:rows.map(r=>r.items.length), backgroundColor:rows.map((r,i)=>HX_COLORS[i%HX_COLORS.length]), borderColor:currentTheme==='light'?'#fff':'#161920', borderWidth:isBar?0:2, borderRadius:isBar?6:0, hoverOffset:8}]},
         options:{responsive:true, maintainAspectRatio:false, cutout:'62%',
+          scales: isBar ? {x:{ticks:{color:chartTextColorStrong(),font:{size:10}},grid:{display:false}}, y:{beginAtZero:true,ticks:{precision:0,color:chartTextColorStrong()},grid:{color:'rgba(128,134,150,0.15)'}}} : {},
           onClick:(e,el)=>{ if(el.length){ const r=rows[el[0].index]; hxShowClients('Version '+r.label, r.items); } },
           onHover:(e,el)=>{ e.native.target.style.cursor = el.length?'pointer':'default'; },
-          plugins:{legend:{position:'bottom',labels:{color:chartTextColorStrong(),boxWidth:10,font:{size:11}}}}}
+          plugins:{legend:{display:!isBar,position:'bottom',labels:{color:chartTextColorStrong(),boxWidth:10,font:{size:11}}}}}
       });
     }
   };
@@ -3491,10 +3557,10 @@ async function hxExcel(list, pw){
   sm.columns=[{width:30},{width:28},{width:22},{width:22},{width:22},{width:14}];
   sm.mergeCells('A1:F1'); sm.getCell('A1').value='Client Server Vault — Customer Export'; sm.getCell('A1').font={bold:true,size:16,color:{argb:NAVY}};
   sm.mergeCells('A2:F2'); sm.getCell('A2').value=`Generated ${new Date().toLocaleString()} · ${list.length} customer${list.length===1?'':'s'}`; sm.getCell('A2').font={italic:true,color:{argb:'FF6B7385'}};
-  sm.addRow([]); headRow(sm.addRow(['Customer','Applications','Training version','Validation version','Production','Completion %']));
+  sm.addRow([]); headRow(sm.addRow(['Customer','Applications','Training version','Validation version','Production version','Completion %']));
   list.forEach((c,i)=>{
     const g=k=>((c.instances||{})[k]||{});
-    const r=sm.addRow([c.name||'Untitled',(c.applicationTypes||[]).join(', '),swText(c,g('training')),swText(c,g('validation')),(g('production').url||g('production').serverIp)?'Configured':'—',computeCompletionPercent(c)/100]);
+    const r=sm.addRow([c.name||'Untitled',(c.applicationTypes||[]).join(', '),swText(c,g('training')),swText(c,g('validation')),(swText(c,g('production'))||((g('production').url||g('production').serverIp)?'Configured':'—')),computeCompletionPercent(c)/100]);
     bodyRow(r,i); r.getCell(6).numFmt='0%';
   });
   sm.autoFilter={from:'A4',to:'F4'};
@@ -3530,7 +3596,74 @@ function hxWord(list, pw){
       <h2 style="${h2}">Instance details</h2>${tbl(t.head,t.rows)}
       <h2 style="${h2}">Contact information</h2>${ct.length?tbl(['Name','Designation','Phone','Email'],ct):'<p>No contacts entered.</p>'}</div>`;
   }).join('');
-  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Client export</title><style>@page{size:landscape;margin:1.5cm;}body{font-family:Calibri,Arial,sans-serif;}</style></head><body>
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Client export</title><style>@page{size:landscape;margin:1.5cm;}body{font-family:Calibri,Arial,sans-serif;}</style>
+<style>
+/* ===== VERSION DASHBOARD: 2D/3D + PRODUCTION ===== */
+.hx-head-ctl{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.hx-dim{width:92px;}
+.hx-dim .dim-btn{font-size:10px; padding:5px 0;}
+.hx-ver-body.is3d{grid-template-columns:minmax(300px,1.15fr) 1fr;}
+.hx-ver-3d{height:340px;}
+.hx-tiles.t3d .hx-tile{background:linear-gradient(155deg,var(--panel-alt),var(--panel) 130%);
+  box-shadow:0 1px 0 var(--tc),0 2px 0 rgba(0,0,0,.35),0 3px 0 rgba(0,0,0,.3),0 4px 0 rgba(0,0,0,.25),0 12px 20px -10px rgba(0,0,0,.55);}
+.hx-tiles.t3d .hx-tile:hover{transform:translateY(-4px);}
+@media(max-width:760px){.hx-ver-body.is3d{grid-template-columns:1fr;}.hx-ver-3d{height:300px;}}
+
+/* ===== CLIENT SIDEBAR: TILE TABLE (2D / 3D) ===== */
+#sidebarList::before{display:none !important;}
+@media(min-width:821px){ #appScreen .sidebar{width:312px;} }
+.sb-bar{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px 8px; position:sticky; top:0; z-index:3;
+  background:var(--glass, var(--panel)); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);}
+.sb-title{font:600 11px 'JetBrains Mono',monospace; letter-spacing:.8px; color:var(--text-dim); text-transform:uppercase;}
+.sb-title b{color:var(--accent); margin-left:8px; font-weight:700;}
+.sb-toggle{width:88px !important;}
+.sb-toggle .dim-btn{font-size:10px; padding:5px 0;}
+#sidebarList.tiles{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:6px 12px 18px;}
+#sidebarList.tiles .sidebar-empty{grid-column:1/-1; margin:6px 0;}
+#sidebarList.tiles .client-item{margin:0; padding:12px 11px 11px; min-width:0; max-width:none; display:flex; flex-direction:column; align-items:stretch; gap:8px;
+  background:var(--panel-alt); border:1px solid var(--border); border-radius:14px; box-shadow:none; position:relative; overflow:hidden; transform:none; outline:none;
+  transition:transform .14s ease-out, box-shadow .2s, border-color .2s, background .2s;}
+#sidebarList.tiles .client-item::before{content:''; position:absolute; left:0; right:0; top:0; height:3px; background:var(--accent); opacity:0; transition:opacity .2s;}
+#sidebarList.tiles .client-item:hover{transform:translateY(-2px); border-color:var(--ring, var(--accent)); background:var(--panel-alt);}
+#sidebarList.tiles .client-item:focus-visible{box-shadow:0 0 0 2px var(--accent);}
+#sidebarList.tiles .client-item.active{background:linear-gradient(160deg,var(--accent-soft),var(--panel-alt) 70%); border-color:var(--accent); box-shadow:0 8px 22px -12px var(--accent);}
+#sidebarList.tiles .client-item.active::before{opacity:1;}
+#sidebarList.tiles .client-item.active .cname{color:var(--accent);}
+.ct-top{display:flex; align-items:center; justify-content:space-between; gap:6px;}
+.ct-pct{font:700 10.5px 'JetBrains Mono',monospace; padding:3px 7px; border:1px solid; border-radius:20px; background:var(--panel);}
+.ct-name{font-size:13px; font-weight:600; line-height:1.25; min-height:2.5em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word;}
+.ct-apps{display:flex; flex-wrap:wrap; gap:4px; min-height:19px;}
+.ct-chip{font:600 9px 'JetBrains Mono',monospace; letter-spacing:.3px; padding:2px 6px; border-radius:5px; background:var(--panel); border:1px solid var(--border); color:var(--text-muted);}
+.ct-chip.more,.ct-chip.none{color:var(--text-dim);}
+.ct-meta{display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:var(--text-dim); padding-top:7px; border-top:1px dashed var(--border);}
+.ct-meta b{font:700 11px 'JetBrains Mono',monospace; color:var(--text);}
+.ct-bar{height:4px; border-radius:4px; background:var(--panel); overflow:hidden;}
+.ct-bar i{display:block; height:100%; border-radius:4px; transition:width .6s cubic-bezier(.2,.8,.2,1);}
+
+/* 3D tiles: thick extruded edge, pointer tilt, moving gloss */
+#sidebarList.tiles.is3d{perspective:900px;}
+#sidebarList.tiles.is3d .client-item{--ea:rgba(0,0,0,.32); --eb:rgba(0,0,0,.42); --ec:rgba(0,0,0,.52); --rx:0deg; --ry:0deg; --mx:50%; --my:0%;
+  background:linear-gradient(155deg,var(--panel-alt),var(--panel) 125%);
+  transform:rotateX(var(--rx)) rotateY(var(--ry));
+  box-shadow:0 1px 0 var(--ea),0 2px 0 var(--ea),0 3px 0 var(--eb),0 4px 0 var(--eb),0 5px 0 var(--ec),0 14px 22px -10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);
+  margin-bottom:5px;}
+#sidebarList.tiles.is3d .client-item::after{content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s;
+  background:radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.16), transparent 55%);}
+#sidebarList.tiles.is3d .client-item:hover::after{opacity:1;}
+#sidebarList.tiles.is3d .client-item:hover{transform:translateY(-3px) rotateX(var(--rx)) rotateY(var(--ry)); box-shadow:0 1px 0 var(--ea),0 2px 0 var(--ea),0 3px 0 var(--eb),0 4px 0 var(--eb),0 5px 0 var(--ec),0 20px 28px -10px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.1);}
+#sidebarList.tiles.is3d .client-item.active{box-shadow:0 1px 0 var(--accent),0 2px 0 rgba(180,130,30,.9),0 3px 0 rgba(150,105,20,.9),0 4px 0 rgba(120,85,15,.9),0 5px 0 rgba(90,60,10,.9),0 16px 26px -10px rgba(233,180,76,.45);}
+html[data-theme="light"] #sidebarList.tiles.is3d .client-item{--ea:rgba(20,25,40,.10); --eb:rgba(20,25,40,.16); --ec:rgba(20,25,40,.22);
+  background:linear-gradient(155deg,#fff,var(--panel-alt) 130%);}
+@media(prefers-reduced-motion:reduce){ #sidebarList.tiles .client-item{transition:none; transform:none !important;} }
+
+@media(max-width:820px){
+  .sb-bar{display:none;}
+  #sidebarList.tiles{display:flex; gap:10px; padding:6px 12px 10px; width:max-content; min-width:100%;}
+  #sidebarList.tiles .client-item{flex:0 0 158px; min-width:158px; max-width:158px;}
+  #sidebarList.tiles.is3d{perspective:none;}
+}
+</style>
+</head><body>
     <p style="color:#6B7385;font-size:9pt;">Client Server Vault · generated ${new Date().toLocaleString()}</p>${body}</body></html>`;
   hxDownload(new Blob(['\ufeff',html],{type:'application/msword'}), `client-vault-${list.length===1?(list[0].name||'client').replace(/[^\w-]+/g,'_'):'all-customers'}-${new Date().toISOString().slice(0,10)}.doc`);
 }
@@ -3560,14 +3693,34 @@ function hxOpenExport(preId){
 document.getElementById('exportBtn').addEventListener('click',()=>hxOpenExport(selectedClientId));
 /* ---------------- VERSION REGISTRY (Manage versions) ---------------- */
 async function hxLoadVersions(){
-  if(!sb) return;
-  const { data, error } = await sb.from('app_settings').select('app_versions').eq('id',1).maybeSingle();
-  if(!error && data && data.app_versions && typeof data.app_versions==='object') appVersionsCustom = data.app_versions;
+  let local = {};
+  try{ local = JSON.parse(localStorage.getItem('csv_app_versions')||'{}') || {}; }catch(e){}
+  let remote = {};
+  if(sb){
+    const { data, error } = await sb.from('app_settings').select('app_versions').eq('id',1).maybeSingle();
+    if(!error && data && data.app_versions && typeof data.app_versions==='object') remote = data.app_versions;
+  }
+  const merged = {};
+  new Set([...Object.keys(remote), ...Object.keys(local)]).forEach(app=>{
+    merged[app] = [...new Set([...(remote[app]||[]), ...(local[app]||[])])];
+  });
+  appVersionsCustom = merged;
 }
 async function hxSaveVersions(next){
-  const { error } = await sb.from('app_settings').update({ app_versions: next, updated_at: new Date().toISOString() }).eq('id',1);
-  if(error){ showToast("Couldn't save versions — add the app_versions column (see setup note)"); console.error(error); return false; }
-  appVersionsCustom = next; return true;
+  try{ localStorage.setItem('csv_app_versions', JSON.stringify(next)); }catch(e){}
+  if(!sb){ appVersionsCustom = next; return true; }
+  const stamp = new Date().toISOString();
+  let res = await sb.from('app_settings').update({ app_versions: next, updated_at: stamp }).eq('id',1).select('id');
+  if(!res.error && (!res.data || !res.data.length)){
+    res = await sb.from('app_settings').insert({ id:1, app_versions: next, updated_at: stamp }).select('id');
+  }
+  appVersionsCustom = next;
+  if(res.error || !res.data || !res.data.length){
+    console.error(res.error);
+    showToast("Saved on this device only — database refused it" + (res.error && res.error.message ? ": "+res.error.message : ""));
+    return true;
+  }
+  return true;
 }
 function hxOpenVersions(){
   let ov = document.getElementById('hxVerOverlay');
