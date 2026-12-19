@@ -3358,13 +3358,49 @@ function hxShowClients(title, items){
   }));
   document.getElementById('chartClientsOverlay').style.display='flex';
 }
+const HX_GREET_CACHE = {};
+function hxGreeting(){
+  const now = new Date(), hr = now.getHours(), day = now.getDay();
+  let slot, greet, emoji, lines;
+  if(hr < 5){
+    slot='late'; greet='Working late'; emoji='🌙';
+    lines = ['The vault is quiet at this hour — a good time to tidy up records.','Night shift mode: everything is saved as you go.','Still here? Your client data is safe and sound.'];
+  } else if(hr < 12){
+    slot='morning'; greet='Good morning'; emoji='☀️';
+    lines = ['Start the day with a quick look at your customers and their server details.','Here is your vault at a glance for today.','Fresh day, fresh overview — see which clients need attention.'];
+  } else if(hr < 17){
+    slot='afternoon'; greet='Good afternoon'; emoji='🌤️';
+    lines = ['Here is where things stand across your clients this afternoon.','Midday check-in: applications, versions and data completeness.','Keep the momentum going — a few records may still need filling in.'];
+  } else if(hr < 21){
+    slot='evening'; greet='Good evening'; emoji='🌆';
+    lines = ['Wrapping up? Here is the state of your vault.','Evening review: see what changed and what is still missing.','One last look at your clients before you sign off.'];
+  } else {
+    slot='night'; greet='Good night'; emoji='🌃';
+    lines = ['Late session — everything you change is recorded in the activity log.','Almost done for the day? Your data is saved and safe.','A quiet night in the vault. Review, then rest.'];
+  }
+  const dayNote = day===1 ? 'New week — ' : day===5 ? 'Friday — ' : (day===0||day===6) ? 'Weekend shift — ' : '';
+  const key = slot + '|' + now.toDateString();
+  if(HX_GREET_CACHE[key] === undefined) HX_GREET_CACHE[key] = Math.floor(Math.random()*lines.length);
+  let sub = lines[HX_GREET_CACHE[key]];
+  if(dayNote) sub = dayNote + sub.charAt(0).toLowerCase() + sub.slice(1);
+  // live facts from the data
+  const n = clients.length;
+  let fact = '';
+  if(n){
+    const avg = Math.round(clients.reduce((s,c)=>s+computeCompletionPercent(c),0)/n);
+    const low = clients.filter(c=>computeCompletionPercent(c) < 50).length;
+    fact = `${n} client${n===1?'':'s'} on record · ${avg}% average completion` + (low ? ` · ${low} below 50% need attention` : ' · all well filled in');
+  } else fact = 'No clients yet — add your first one to get started.';
+  return {greet, emoji, sub, fact};
+}
 function hxHomeExtras(){
   const dv = document.getElementById('dashboardView'); if(!dv) return;
-  const hr = new Date().getHours(), greet = hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  const G = hxGreeting();
   const hero = document.createElement('div'); hero.className = 'hx-hero';
   hero.innerHTML = `<div class="hx-orb a"></div><div class="hx-orb b"></div>
-    <h1>${greet}${currentUsername?', <span>'+escapeHtml(currentUsername)+'</span>':''} 👋</h1>
-    <p>Your vault at a glance: customers, application footprint and which software versions are running where.</p>
+    <h1>${G.greet}${currentUsername?', <span>'+escapeHtml(currentUsername)+'</span>':''} ${G.emoji}</h1>
+    <p style="margin-bottom:6px;">${escapeHtml(G.sub)}</p>
+    <p style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--accent);">${escapeHtml(G.fact)}</p>
     <div class="hx-actions">
       <button class="hx-act" data-a="new"><b>＋</b> New client</button>
       <button class="hx-act" data-a="book"><b>☎</b> Contact book</button>
