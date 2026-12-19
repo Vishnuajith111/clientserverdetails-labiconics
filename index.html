@@ -623,6 +623,46 @@ select.hx-sel{width:100%;background:var(--panel-alt);border:1px solid var(--bord
 @media(max-width:760px){.hx-ver-body{grid-template-columns:1fr;}.hx-hero{padding:22px;}}
 @media(prefers-reduced-motion:reduce){.hx-orb,.hx-hero h1 span{animation:none;}}
 </style>
+
+<style>
+/* ===== SCROLL FEEL + HOVER GLOW ===== */
+.main,.sidebar{scroll-behavior:smooth;overscroll-behavior:contain;}
+#hxProg{position:fixed;top:0;left:0;right:0;height:3px;z-index:200;transform-origin:0 50%;transform:scaleX(0);pointer-events:none;
+  background:linear-gradient(90deg,var(--info),var(--accent),var(--success));box-shadow:0 0 12px var(--accent);}
+.topbar{transition:box-shadow .25s,background-color .18s;}
+.topbar.hx-scrolled{box-shadow:0 10px 30px -12px rgba(0,0,0,.45);}
+#hxTop{position:fixed;right:26px;bottom:26px;z-index:60;width:46px;height:46px;border-radius:14px;border:1px solid var(--border);background:var(--panel);color:var(--accent);
+  font-size:18px;cursor:pointer;opacity:0;transform:translateY(20px) scale(.8);pointer-events:none;transition:opacity .25s,transform .25s,box-shadow .2s,border-color .2s;}
+#hxTop.show{opacity:1;transform:none;pointer-events:auto;}
+#hxTop:hover{transform:translateY(-4px) scale(1.1);border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft),0 12px 28px -8px rgba(233,180,76,.6);}
+/* rack-slot reveal: units slide into the rack, LED boots */
+.hx-rv{opacity:0!important;transform:perspective(900px) translateY(46px) rotateX(-9deg) scale(.96)!important;filter:blur(3px);}
+.hx-rv.hx-in{opacity:1!important;transform:none!important;filter:none;
+  transition:opacity .6s ease var(--d,0s),transform .75s cubic-bezier(.2,.9,.25,1.12) var(--d,0s),filter .6s ease var(--d,0s);}
+.instance-card,.chart-container,.contact-card{position:relative;}
+.hx-led{position:absolute;top:10px;right:12px;width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 8px var(--success);pointer-events:none;z-index:2;animation:hxLed 3s ease-in-out infinite;}
+.hx-in>.hx-led{animation:hxBoot .9s steps(2) var(--d,0s) 1,hxLed 3s ease-in-out 1s infinite;}
+@keyframes hxLed{0%,88%,100%{opacity:1;}93%{opacity:.25;}}
+@keyframes hxBoot{0%{background:var(--danger);box-shadow:0 0 8px var(--danger);}50%{background:var(--accent);box-shadow:0 0 8px var(--accent);}100%{background:var(--success);}}
+.hx-hero::before{background-position:0 calc(var(--hxs,0) * -.25px);}
+/* button glow-up + pop */
+.btn,.hx-act,.instance-tab-btn,.icon-btn,.chart-download-btn,.add-contact-btn,.chart-client-chip,.chart-type-btn,.chart-value-btn,.hx-seg button,.dim-btn{
+  transition:transform .18s cubic-bezier(.3,1.5,.5,1),box-shadow .2s,border-color .2s,background-color .2s,color .2s,opacity .15s;}
+.btn{position:relative;overflow:hidden;}
+.btn::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none;}
+.btn:not(:disabled):hover::after{transform:translateX(120%);transition:transform .7s ease;}
+.btn:not(:disabled):hover{transform:translateY(-2px) scale(1.05);}
+.btn:not(:disabled):active{transform:translateY(0) scale(.96);}
+.btn-primary:not(:disabled):hover{opacity:1;box-shadow:0 0 0 3px var(--accent-soft),0 10px 26px -6px rgba(233,180,76,.7);}
+.btn-ghost:not(:disabled):hover{color:var(--text);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft),0 8px 22px -8px rgba(233,180,76,.45);}
+.btn-danger:not(:disabled):hover{box-shadow:0 0 0 3px var(--danger-soft),0 10px 24px -8px rgba(226,114,91,.65);}
+.hx-act:hover,.chart-client-chip:hover,.add-contact-btn:hover,.chart-download-btn:hover{transform:translateY(-2px) scale(1.06);box-shadow:0 0 0 3px var(--accent-soft),0 10px 24px -8px rgba(233,180,76,.5);}
+.icon-btn:hover{transform:scale(1.14);box-shadow:0 0 10px -2px var(--accent);}
+.instance-tab-btn:hover{transform:translateY(-2px);}
+.client-item:hover{transform:translateX(4px);}
+.instance-card:hover,.contact-card:hover{box-shadow:0 18px 44px -18px rgba(0,0,0,.5),0 0 0 1px var(--accent-soft);}
+@media(prefers-reduced-motion:reduce){.hx-rv{opacity:1!important;transform:none!important;filter:none;}.hx-led,.btn::after{animation:none;transition:none;}.main,.sidebar{scroll-behavior:auto;}}
+</style>
 </head>
 <body>
 
@@ -702,6 +742,7 @@ select.hx-sel{width:100%;background:var(--panel-alt);border:1px solid var(--bord
       <button class="btn btn-ghost" id="themeToggleBtn" title="Switch between dark and light theme">🌙 Dark</button>
       <span class="user-email" id="userEmail"></span>
       <button class="btn btn-ghost hidden" id="manageTeamBtn">Manage users</button>
+      <button class="btn btn-ghost hidden" id="manageVersionsBtn">Manage versions</button>
       <button class="btn btn-ghost" id="activityBtn">Activity log</button>
       <button class="btn btn-primary" id="newClientBtn">+ New client</button>
       <button class="btn btn-ghost" id="lockBtn">Log out</button>
@@ -928,6 +969,11 @@ function slugifyInstanceKey(label, client){
   while(existingKeys.includes(key)){ key = base + '_' + n; n++; }
   return key;
 }
+const APP_VERSION_DEFAULTS = {LIMS:['qa2','qa2.3','qa3.1','qa3.2','qa3.3'], IPQC:['v0'], QMS:['v0']};
+let appVersionsCustom = {};
+function appVersions(app){ const out=[...(APP_VERSION_DEFAULTS[app]||[])]; (appVersionsCustom[app]||[]).forEach(v=>{ if(!out.includes(v)) out.push(v); }); return out; }
+function swApps(client){ return (client.applicationTypes||[]).filter(a=>appVersions(a).length); }
+function swText(client, inst){ inst=inst||{}; return swApps(client).map(a=>inst['sw_'+a]?a+': '+inst['sw_'+a]:'').filter(Boolean).join('; '); }
 const SW_TYPES = ['training','validation']; // builds that carry a Software instance (version)
 const SERVER_CORE_FIELDS = [
   {key:'serverName', label:'Server username', type:'text'},
@@ -947,7 +993,7 @@ const SHARED_FIELDS = [
 ];
 function serverFieldKey(prefix, coreKey){ return prefix + coreKey.charAt(0).toUpperCase() + coreKey.slice(1); }
 function allInstanceFieldDescriptors(){
-  const url = [{key:'url', label:'URL', secret:false},{key:'softwareInstance', label:'Software instance', secret:false}];
+  const url = [{key:'url', label:'URL', secret:false},...APP_TYPES.map(a=>({key:'sw_'+a, label:a+' software instance', secret:false}))];
   const core = SERVER_CORE_FIELDS.map(f=>({key:f.key, label:f.label, secret:!!f.secret}));
   const multi = [];
   SERVER_COLUMNS.forEach(col=>{
@@ -1003,7 +1049,7 @@ const DEFAULT_COMPANY_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACyAA
 
 function emptyInstance(){
   return {
-    mode:'single', isHidden:false, url:'', softwareInstance:'',
+    mode:'single', isHidden:false, url:'',
     serverName:'', serverIp:'', serverPassword:'',
     apiServerName:'', apiServerIp:'', apiServerPassword:'',
     dbServerName:'', dbServerIp:'', dbServerPassword:'',
@@ -1431,6 +1477,8 @@ async function proceedIntoApp(profile){
   document.getElementById('userEmail').textContent = currentUsername + (currentUserRole==='admin' ? ' · admin' : '');
   document.getElementById('manageTeamBtn').classList.toggle('hidden', currentUserRole !== 'admin');
   document.getElementById('brandingBtn').classList.toggle('hidden', currentUserRole !== 'admin');
+  document.getElementById('manageVersionsBtn').classList.toggle('hidden', currentUserRole !== 'admin');
+  await hxLoadVersions();
   await loadClients();
   if(currentUserRole === 'admin') await refreshPendingBadge();
   document.getElementById('pendingScreen').style.display='none';
@@ -2426,7 +2474,7 @@ function renderInstanceCard(client, type){
       <span class="instance-tag ${type.tagClass}">${escapeHtml(type.label)}</span>
       ${mode==='multiple' ? `<span style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:1px; color:var(--text-dim); text-transform:uppercase; border:1px solid var(--border); border-radius:4px; padding:2px 6px;">API/WEB + DB</span>` : ''}
     </div>
-    <div class="instance-body">${urlHtml}<div class="divider"></div>${SW_TYPES.includes(type.key) ? kvRow(client, type, {key:'softwareInstance', label:'Software instance'}, inst.softwareInstance||'') + '<div class="divider"></div>' : ''}${serverHtml}<div class="divider"></div>${sharedHtml}</div>
+    <div class="instance-body">${urlHtml}<div class="divider"></div>${SW_TYPES.includes(type.key) ? swApps(client).map(a=>kvRow(client, type, {key:'sw_'+a, label:a+' · Software instance'}, inst['sw_'+a]||'') + '<div class="divider"></div>').join('') : ''}${serverHtml}<div class="divider"></div>${sharedHtml}</div>
   </div>`;
 }
 
@@ -2501,7 +2549,11 @@ function buildInstancePanesHTML(client){
       serverHtml = SERVER_CORE_FIELDS.map(f => fieldInputHtml(t, f, inst[f.key])).join('');
     }
     const sharedHtml = SHARED_FIELDS.map(f => fieldInputHtml(t, f, inst[f.key])).join('');
-    const swHtml = SW_TYPES.includes(t.key) ? `<div class="form-row"><label class="field-label">Software instance <span style="text-transform:none;letter-spacing:0;color:var(--text-dim);font-weight:400;">(version, e.g. v3.0)</span></label><input type="text" list="hxVersions" placeholder="e.g. v3.0" id="field_${t.key}_softwareInstance" data-instance="${escapeHtml(t.key)}" data-field="softwareInstance" value="${escapeHtml(inst.softwareInstance||'')}"></div>` : '';
+    const swApp = swApps(client);
+    const swHtml = !SW_TYPES.includes(t.key) ? '' : (swApp.length ? swApp.map(app=>{
+      const cur = inst['sw_'+app]||''; const opts = appVersions(app); const all = cur && !opts.includes(cur) ? [...opts,cur] : opts;
+      return `<div class="form-row"><label class="field-label">${escapeHtml(app)} · Software instance</label><select class="hx-sel" id="field_${t.key}_sw_${escapeHtml(app)}" data-instance="${escapeHtml(t.key)}" data-field="sw_${escapeHtml(app)}"><option value="">— Select version —</option>${all.map(v=>`<option value="${escapeHtml(v)}" ${v===cur?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select></div>`;
+    }).join('') : `<div class="form-row" style="font-size:12px;color:var(--text-dim);">Software instance: tick LIMS, IPQC or QMS under Application type(s) to choose a version.</div>`);
     return `<div class="instance-pane ${t.key===activeTab?'active':''}" data-pane="${escapeHtml(t.key)}">${modeToggleHtml}${urlHtml}${swHtml}${serverHtml}${sharedHtml}</div>`;
   }).join('');
 }
@@ -2608,6 +2660,7 @@ function renderAppTypeDropdownPanel(client){
       if(cb.checked){ if(!c.applicationTypes.includes(t)) c.applicationTypes.push(t); }
       else{ c.applicationTypes = c.applicationTypes.filter(x=>x!==t); }
       updateAppTypeButtonLabel(c);
+      commitAllInstancePaneValues(); rebuildInstanceTabsAndPanes();
     });
   });
 }
@@ -3089,21 +3142,21 @@ function hxCollect(filter){
       if(filter !== 'all' && filter !== k) return;
       const inst = c.instances && c.instances[k];
       if(!inst || inst.isHidden) return;
-      const v = (inst.softwareInstance||'').trim(); if(!v) return;
-      any = true;
-      const e = map[v.toLowerCase()] || (map[v.toLowerCase()] = {label:v, byClient:{}});
-      (e.byClient[c.id] || (e.byClient[c.id] = {client:c, builds:[]})).builds.push(HX_LABEL[k]);
+      APP_TYPES.forEach(app=>{
+        const v = (inst['sw_'+app]||'').trim(); if(!v) return;
+        any = true;
+        const key = app+'|'+v;
+        const e = map[key] || (map[key] = {label:app+' · '+v, app, v, byClient:{}});
+        (e.byClient[c.id] || (e.byClient[c.id] = {client:c, builds:[]})).builds.push(HX_LABEL[k]);
+      });
     });
-    if(!any) unset.push({client:c, builds:[]});
+    if(!any && swApps(c).length) unset.push({client:c, builds:[]});
   });
   const rows = Object.values(map).map(e=>({label:e.label, items:Object.values(e.byClient)}))
     .sort((a,b)=>b.items.length-a.items.length || a.label.localeCompare(b.label,undefined,{numeric:true}));
   return {rows, unset};
 }
-function hxRefreshVersionList(){
-  const dl = document.getElementById('hxVersions'); if(!dl) return;
-  dl.innerHTML = hxCollect('all').rows.map(r=>`<option value="${escapeHtml(r.label)}"></option>`).join('');
-}
+function hxRefreshVersionList(){}
 function hxShowClients(title, items){
   document.getElementById('chartClientsTitle').textContent = title;
   document.getElementById('chartClientsSub').textContent = `${items.length} customer${items.length===1?'':'s'}${hxBuild==='all'?'':' · '+HX_LABEL[hxBuild]+' builds only'}`;
@@ -3132,16 +3185,8 @@ function hxHomeExtras(){
   }));
   dv.insertBefore(hero, dv.firstChild);
 
-  // extra stat cards
-  const all = hxCollect('all');
   const sum = dv.querySelector('.dashboard-summary');
-  let cfg = 0; clients.forEach(c=>{ cfg += filledCount(c); });
-  if(sum){
-    sum.insertAdjacentHTML('beforeend', `
-      <div class="dashboard-card"><h3>Software Versions</h3><p class="big-number">${all.rows.length}</p><div class="sub-text">Distinct versions in use</div></div>
-      <div class="dashboard-card"><h3>Instances Configured</h3><p class="big-number">${cfg}</p><div class="sub-text">Across all clients</div></div>`);
-  }
-
+  const all = hxCollect('all');
   // version panel
   const panel = document.createElement('div'); panel.className = 'chart-container hx-ver';
   dv.insertBefore(panel, sum ? sum.nextSibling : null);
@@ -3182,7 +3227,7 @@ function hxHomeExtras(){
 /* ---------------- EXPORT (Excel / Word) ---------------- */
 function hxRows(client, pw){
   const types = getInstanceTypes(client).filter(t=>!((client.instances||{})[t.key]||{}).isHidden);
-  const defs = [['Software instance','softwareInstance',1],['URL','url',1],['Layout',null,1],
+  const defs = [['Software instance',null,1,0,'sw'],['URL','url',1],['Layout',null,1],
     ['Server username','serverName',1],['Server IP','serverIp',1],['Server password','serverPassword',1,1],
     ['API / Web username','apiServerName'],['API / Web IP','apiServerIp'],['API / Web password','apiServerPassword',0,1],
     ['Database username','dbServerName'],['Database IP','dbServerIp'],['Database password','dbServerPassword',0,1],
@@ -3190,8 +3235,8 @@ function hxRows(client, pw){
     ['Connection process','connectionProcess',1],['Notes','notes',1]];
   const val = (t,d)=>{
     const inst = (client.instances||{})[t.key] || {};
+    if(d[4]==='sw') return SW_TYPES.includes(t.key) ? swText(client, inst) : '';
     if(d[1]===null) return (inst.mode==='multiple') ? 'Multiple (API/Web + DB)' : 'Single';
-    if(d[1]==='softwareInstance' && !SW_TYPES.includes(t.key)) return '';
     if(d[3] && !pw) return inst[d[1]] ? '••••••' : '';
     return String(inst[d[1]]||'');
   };
@@ -3222,7 +3267,7 @@ async function hxExcel(list, pw){
   sm.addRow([]); headRow(sm.addRow(['Customer','Applications','Training version','Validation version','Production','Completion %']));
   list.forEach((c,i)=>{
     const g=k=>((c.instances||{})[k]||{});
-    const r=sm.addRow([c.name||'Untitled',(c.applicationTypes||[]).join(', '),g('training').softwareInstance||'',g('validation').softwareInstance||'',(g('production').url||g('production').serverIp)?'Configured':'—',computeCompletionPercent(c)/100]);
+    const r=sm.addRow([c.name||'Untitled',(c.applicationTypes||[]).join(', '),swText(c,g('training')),swText(c,g('validation')),(g('production').url||g('production').serverIp)?'Configured':'—',computeCompletionPercent(c)/100]);
     bodyRow(r,i); r.getCell(6).numFmt='0%';
   });
   sm.autoFilter={from:'A4',to:'F4'};
@@ -3286,6 +3331,95 @@ function hxOpenExport(preId){
   ov.style.display='flex';
 }
 document.getElementById('exportBtn').addEventListener('click',()=>hxOpenExport(selectedClientId));
+/* ---------------- VERSION REGISTRY (Manage versions) ---------------- */
+async function hxLoadVersions(){
+  if(!sb) return;
+  const { data, error } = await sb.from('app_settings').select('app_versions').eq('id',1).maybeSingle();
+  if(!error && data && data.app_versions && typeof data.app_versions==='object') appVersionsCustom = data.app_versions;
+}
+async function hxSaveVersions(next){
+  const { error } = await sb.from('app_settings').update({ app_versions: next, updated_at: new Date().toISOString() }).eq('id',1);
+  if(error){ showToast("Couldn't save versions — add the app_versions column (see setup note)"); console.error(error); return false; }
+  appVersionsCustom = next; return true;
+}
+function hxOpenVersions(){
+  let ov = document.getElementById('hxVerOverlay');
+  if(!ov){
+    ov = document.createElement('div'); ov.className='modal-overlay'; ov.id='hxVerOverlay';
+    ov.innerHTML = `<div class="modal" style="max-width:480px;"><h2>Manage software versions</h2>
+      <div class="modal-sub">Versions registered here appear in the Software instance dropdown for that application.</div>
+      <label class="field-label">Application</label><select class="hx-sel" id="hxVerApp">${APP_TYPES.map(a=>`<option>${a}</option>`).join('')}</select>
+      <div id="hxVerList" style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;min-height:34px;"></div>
+      <div style="display:flex;gap:8px;"><input type="text" id="hxVerInput" placeholder="New version, e.g. qa3.4" style="font-family:'Inter',sans-serif;"><button class="btn btn-primary" id="hxVerAdd">Add</button></div>
+      <div class="modal-footer"><div></div><div class="modal-footer-right"><button class="btn btn-ghost" id="hxVerClose">Close</button></div></div></div>`;
+    document.body.appendChild(ov);
+    const close=()=>{ ov.style.display='none'; if(!document.getElementById('dashboardView').classList.contains('hidden')) renderDashboard(); };
+    ov.addEventListener('click',e=>{ if(e.target===ov) close(); });
+    ov.querySelector('#hxVerClose').addEventListener('click',close);
+    const draw=()=>{
+      const app=ov.querySelector('#hxVerApp').value, def=APP_VERSION_DEFAULTS[app]||[], cus=(appVersionsCustom[app]||[]).filter(v=>!def.includes(v));
+      const L=ov.querySelector('#hxVerList');
+      L.innerHTML = (def.length||cus.length) ? def.map(v=>`<span class="chart-client-chip" style="cursor:default;">${escapeHtml(v)} <span class="hx-chip-tag" style="color:var(--text-dim);">default</span></span>`).join('')
+        + cus.map(v=>`<span class="chart-client-chip" style="cursor:default;">${escapeHtml(v)} <button data-rm="${escapeHtml(v)}" title="Remove" style="background:none;border:none;color:var(--danger);cursor:pointer;margin-left:4px;">✕</button></span>`).join('')
+        : '<span style="font-size:12.5px;color:var(--text-dim);">No versions registered for this application yet.</span>';
+      L.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',async()=>{
+        const next={...appVersionsCustom,[app]:(appVersionsCustom[app]||[]).filter(v=>v!==b.dataset.rm)}; if(await hxSaveVersions(next)) draw();
+      }));
+    };
+    ov.querySelector('#hxVerApp').addEventListener('change',draw);
+    const add=async()=>{
+      const inp=ov.querySelector('#hxVerInput'), v=inp.value.trim(), app=ov.querySelector('#hxVerApp').value;
+      if(!v) return; if(appVersions(app).some(x=>x.toLowerCase()===v.toLowerCase())){ showToast('That version already exists'); return; }
+      const next={...appVersionsCustom,[app]:[...(appVersionsCustom[app]||[]),v]};
+      if(await hxSaveVersions(next)){ inp.value=''; draw(); showToast('Version added'); }
+    };
+    ov.querySelector('#hxVerAdd').addEventListener('click',add);
+    ov.querySelector('#hxVerInput').addEventListener('keydown',e=>{ if(e.key==='Enter') add(); });
+    ov._draw=draw;
+  }
+  ov._draw(); ov.style.display='flex';
+}
+document.getElementById('manageVersionsBtn').addEventListener('click',hxOpenVersions);
+
+</script>
+
+<script>
+/* ================= SCROLL EFFECTS ================= */
+(function hxScrollFx(){
+  const main=document.getElementById('main'), top=document.querySelector('.topbar');
+  if(!main) return;
+  const reduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bar=document.createElement('div'); bar.id='hxProg'; document.body.appendChild(bar);
+  const up=document.createElement('button'); up.id='hxTop'; up.type='button'; up.title='Back to top'; up.textContent='↑'; document.body.appendChild(up);
+  up.addEventListener('click',()=>main.scrollTo({top:0,behavior:'smooth'}));
+  let tick=false;
+  main.addEventListener('scroll',()=>{ if(tick) return; tick=true; requestAnimationFrame(()=>{
+    tick=false; const max=main.scrollHeight-main.clientHeight, t=main.scrollTop;
+    bar.style.transform='scaleX('+(max>0?Math.min(1,t/max):0)+')';
+    up.classList.toggle('show',t>400);
+    if(top) top.classList.toggle('hx-scrolled',t>4);
+    const h=main.querySelector('.hx-hero'); if(h) h.style.setProperty('--hxs',t);
+  }); },{passive:true});
+  const io = reduce ? null : new IntersectionObserver(es=>{
+    let n=0;
+    es.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top).forEach(e=>{
+      e.target.style.setProperty('--d',Math.min(n++,5)*0.08+'s'); e.target.classList.add('hx-in'); io.unobserve(e.target);
+    });
+  },{root:main,threshold:0.08,rootMargin:'0px 0px -6% 0px'});
+  const SEL='.instance-card,.contact-card,.chart-container,.contacts-section,.client-header';
+  function scan(){
+    main.querySelectorAll(SEL).forEach(el=>{
+      if(el.dataset.hx) return; el.dataset.hx='1';
+      if(/instance-card|chart-container|contact-card/.test(el.className) && !el.querySelector(':scope>.hx-led')){ const l=document.createElement('i'); l.className='hx-led'; el.appendChild(l); }
+      if(!io) return;
+      const r=el.getBoundingClientRect(), m=main.getBoundingClientRect();
+      if(r.top > m.bottom-40){ el.classList.add('hx-rv'); io.observe(el); }
+    });
+  }
+  let q=false; const sched=()=>{ if(q) return; q=true; requestAnimationFrame(()=>{ q=false; scan(); }); };
+  new MutationObserver(sched).observe(main,{childList:true,subtree:true});
+  scan();
+})();
 </script>
 </body>
 </html>
