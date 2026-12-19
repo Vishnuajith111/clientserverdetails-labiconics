@@ -271,7 +271,7 @@ textarea{font-family:'Inter',sans-serif; resize:vertical; min-height:60px;}
 <!-- ================= LOGIN / SIGNUP ================= -->
 <div id="loginScreen">
   <div class="login-card">
-    <img id="companyLogoImg" src="" alt="" class="hidden" style="max-height:48px; max-width:220px; margin-bottom:16px; display:block;">
+    <img id="companyLogoImg" src="" alt="" class="hidden" style="max-height:48px; max-width:220px; margin-bottom:16px;">
     <div class="login-eyebrow">Client Infrastructure</div>
     <h1 class="login-title">&gt;_ client server vault<span class="cursor-blink"></span></h1>
     <p class="login-sub" id="loginSub">Log in with your username or email to access the client database.</p>
@@ -962,7 +962,7 @@ document.getElementById('loginBtn').addEventListener('click', async ()=>{
     const isEmailLogin = username.includes('@');
     const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
     btn.disabled = false; btn.textContent = oldText;
-    if(error){ errEl.textContent = error.message || 'Incorrect username or password.'; return; }
+    if(error){ errEl.textContent = (error.message || 'Incorrect username or password.') + ' (' + email + ')'; return; }
 
     const { data: profile, error: profileErr } = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
     if(profileErr){
@@ -1173,13 +1173,14 @@ async function uploadLogoFile(file, pathPrefix, onStatus){
 /* ---------------- COMPANY BRANDING ---------------- */
 async function loadCompanyLogo(){
   const img = document.getElementById('companyLogoImg');
-  img.src = DEFAULT_COMPANY_LOGO;
-  img.classList.remove('hidden');
+  img.classList.add('hidden');
   if(!configured) return;
   try{
     const { data, error } = await sb.from('app_settings').select('company_logo_url').eq('id', 1).maybeSingle();
-    if(error || !data || !data.company_logo_url) return;
-    img.src = data.company_logo_url;
+    if(!error && data && data.company_logo_url){
+      img.src = data.company_logo_url;
+      img.classList.remove('hidden');
+    }
   }catch(e){}
 }
 async function loadCompanyLogoIntoBranding(){
