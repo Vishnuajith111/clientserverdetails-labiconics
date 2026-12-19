@@ -274,11 +274,11 @@ textarea{font-family:'Inter',sans-serif; resize:vertical; min-height:60px;}
     <img id="companyLogoImg" src="" alt="" class="hidden" style="max-height:48px; max-width:220px; margin-bottom:16px; display:block;">
     <div class="login-eyebrow">Client Infrastructure</div>
     <h1 class="login-title">&gt;_ client server vault<span class="cursor-blink"></span></h1>
-    <p class="login-sub" id="loginSub">Log in with your username to access the client database.</p>
+    <p class="login-sub" id="loginSub">Log in with your username or email to access the client database.</p>
 
     <div class="form-row">
-      <label class="field-label">Username</label>
-      <input type="text" id="usernameInput" placeholder="e.g. jsmith" autocomplete="username">
+      <label class="field-label">Username or email</label>
+      <input type="text" id="usernameInput" placeholder="e.g. jsmith or name@company.com" autocomplete="username">
     </div>
     <div class="form-row" id="pwFieldRow">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
@@ -894,7 +894,11 @@ document.getElementById('pendingLogoutBtn').addEventListener('click', async ()=>
 });
 
 /* ---------------- AUTH ---------------- */
-function usernameToEmail(u){ return u.trim().toLowerCase().replace(/[^a-z0-9._-]/g,'') + '@vault.internal'; }
+function usernameToEmail(u){
+  const trimmed = String(u || '').trim().toLowerCase();
+  if(trimmed.includes('@')) return trimmed;
+  return trimmed.replace(/[^a-z0-9._-]/g,'') + '@vault.internal';
+}
 function isValidUsername(u){ return /^[a-zA-Z0-9._-]{3,32}$/.test(u); }
 
 function handleToggleMode(targetMode){
@@ -912,7 +916,7 @@ function handleToggleMode(targetMode){
 
   if(authMode === 'login'){
     loginBtn.textContent = 'Log in';
-    loginSub.textContent = 'Log in with your username to access the client database.';
+    loginSub.textContent = 'Log in with your username or email to access the client database.';
     toggleWrap.innerHTML = 'New here? <a id="toggleModeLink">Request an account</a>';
   } else if(authMode === 'signup'){
     loginBtn.textContent = 'Request account';
@@ -947,18 +951,29 @@ document.getElementById('loginBtn').addEventListener('click', async ()=>{
   const noteEl = document.getElementById('loginNote');
   errEl.textContent = ''; noteEl.textContent = '';
 
-  if(authMode !== 'reset' && !username){ errEl.textContent = 'Enter your username.'; return; }
+  if(authMode !== 'reset' && !username){ errEl.textContent = 'Enter your username or email.'; return; }
   if(authMode !== 'forgot' && authMode !== 'reset' && !pw){ errEl.textContent = 'Enter your password.'; return; }
 
   const btn = document.getElementById('loginBtn');
   btn.disabled = true; const oldText = btn.textContent; btn.innerHTML = '<span class="spinner"></span>';
 
   if(authMode === 'login'){
-    const { data, error } = await sb.auth.signInWithPassword({ email: usernameToEmail(username), password: pw });
+    const email = usernameToEmail(username);
+    const isEmailLogin = username.includes('@');
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
     btn.disabled = false; btn.textContent = oldText;
-    if(error){ errEl.textContent = 'Incorrect username or password.'; return; }
+    if(error){ errEl.textContent = error.message || 'Incorrect username or password.'; return; }
 
-    const { data: profile } = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+    const { data: profile, error: profileErr } = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+    if(profileErr){
+      errEl.textContent = 'Signed in, but could not load profile: ' + profileErr.message;
+      return;
+    }
+    if(!profile && isEmailLogin){
+      await sb.auth.signOut();
+      errEl.textContent = 'No profile is linked to this email account.';
+      return;
+    }
     if(profile && profile.force_password_change){
       currentUser = data.user;
       resetUser = profile;
