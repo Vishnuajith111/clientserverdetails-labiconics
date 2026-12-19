@@ -626,7 +626,6 @@ select.hx-sel{width:100%;background:var(--panel-alt);border:1px solid var(--bord
 
 <style>
 /* ===== SCROLL FEEL + HOVER GLOW ===== */
-.main,.sidebar{scroll-behavior:smooth;overscroll-behavior:contain;}
 #hxProg{position:fixed;top:0;left:0;right:0;height:3px;z-index:200;transform-origin:0 50%;transform:scaleX(0);pointer-events:none;
   background:linear-gradient(90deg,var(--info),var(--accent),var(--success));box-shadow:0 0 12px var(--accent);}
 .topbar{transition:box-shadow .25s,background-color .18s;}
@@ -661,7 +660,7 @@ select.hx-sel{width:100%;background:var(--panel-alt);border:1px solid var(--bord
 .instance-tab-btn:hover{transform:translateY(-2px);}
 .client-item:hover{transform:translateX(4px);}
 .instance-card:hover,.contact-card:hover{box-shadow:0 18px 44px -18px rgba(0,0,0,.5),0 0 0 1px var(--accent-soft);}
-@media(prefers-reduced-motion:reduce){.hx-rv{opacity:1!important;transform:none!important;filter:none;}.hx-led,.btn::after{animation:none;transition:none;}.main,.sidebar{scroll-behavior:auto;}}
+@media(prefers-reduced-motion:reduce){.hx-rv{opacity:1!important;transform:none!important;filter:none;}.hx-led,.btn::after{animation:none;transition:none;}}
 </style>
 </head>
 <body>
@@ -3391,34 +3390,36 @@ document.getElementById('manageVersionsBtn').addEventListener('click',hxOpenVers
   const reduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bar=document.createElement('div'); bar.id='hxProg'; document.body.appendChild(bar);
   const up=document.createElement('button'); up.id='hxTop'; up.type='button'; up.title='Back to top'; up.textContent='↑'; document.body.appendChild(up);
-  up.addEventListener('click',()=>main.scrollTo({top:0,behavior:'smooth'}));
+  // the page may scroll either inside .main or on the window, so detect which one is active
+  const scroller=()=> main.scrollHeight>main.clientHeight+1 ? main : (document.scrollingElement||document.documentElement);
+  up.addEventListener('click',()=>scroller().scrollTo({top:0,behavior:'smooth'}));
   let tick=false;
-  main.addEventListener('scroll',()=>{ if(tick) return; tick=true; requestAnimationFrame(()=>{
-    tick=false; const max=main.scrollHeight-main.clientHeight, t=main.scrollTop;
+  function update(){
+    tick=false; const sc=scroller(), t=sc.scrollTop, max=sc.scrollHeight-sc.clientHeight;
     bar.style.transform='scaleX('+(max>0?Math.min(1,t/max):0)+')';
     up.classList.toggle('show',t>400);
     if(top) top.classList.toggle('hx-scrolled',t>4);
     const h=main.querySelector('.hx-hero'); if(h) h.style.setProperty('--hxs',t);
-  }); },{passive:true});
+  }
+  document.addEventListener('scroll',()=>{ if(!tick){ tick=true; requestAnimationFrame(update); } },{passive:true,capture:true});
   const io = reduce ? null : new IntersectionObserver(es=>{
     let n=0;
     es.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top).forEach(e=>{
       e.target.style.setProperty('--d',Math.min(n++,5)*0.08+'s'); e.target.classList.add('hx-in'); io.unobserve(e.target);
     });
-  },{root:main,threshold:0.08,rootMargin:'0px 0px -6% 0px'});
+  },{threshold:0.08,rootMargin:'0px 0px -6% 0px'});
   const SEL='.instance-card,.contact-card,.chart-container,.contacts-section,.client-header';
   function scan(){
     main.querySelectorAll(SEL).forEach(el=>{
       if(el.dataset.hx) return; el.dataset.hx='1';
       if(/instance-card|chart-container|contact-card/.test(el.className) && !el.querySelector(':scope>.hx-led')){ const l=document.createElement('i'); l.className='hx-led'; el.appendChild(l); }
       if(!io) return;
-      const r=el.getBoundingClientRect(), m=main.getBoundingClientRect();
-      if(r.top > m.bottom-40){ el.classList.add('hx-rv'); io.observe(el); }
+      if(el.getBoundingClientRect().top > window.innerHeight-40){ el.classList.add('hx-rv'); io.observe(el); }
     });
   }
   let q=false; const sched=()=>{ if(q) return; q=true; requestAnimationFrame(()=>{ q=false; scan(); }); };
   new MutationObserver(sched).observe(main,{childList:true,subtree:true});
-  scan();
+  scan(); update();
 })();
 </script>
 </body>
