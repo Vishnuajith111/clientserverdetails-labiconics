@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
@@ -572,6 +573,56 @@ html[data-theme="light"] .dashboard-card:nth-child(2) .big-number{color:#1F6FA0;
   .client-item, .instance-card, .contact-card, .dashboard-card{transition:none;}
 }
 </style>
+
+<style>
+/* ===== HOME POLISH + VERSION DASHBOARD + EXPORT ===== */
+@keyframes hxFloat{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(24px,-18px) scale(1.08);}}
+@keyframes hxUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+@keyframes hxShine{0%{background-position:-200% 0;}100%{background-position:200% 0;}}
+#dashboardView{position:relative;}
+.hx-hero{position:relative;overflow:hidden;border:1px solid var(--border);border-radius:16px;padding:30px 32px;margin-bottom:26px;
+  background:linear-gradient(135deg,var(--panel),var(--panel-alt));animation:hxUp .6s both;}
+.hx-hero::before{content:'';position:absolute;inset:0;opacity:.5;pointer-events:none;
+  background-image:linear-gradient(var(--border-soft) 1px,transparent 1px),linear-gradient(90deg,var(--border-soft) 1px,transparent 1px);
+  background-size:34px 34px;-webkit-mask-image:radial-gradient(ellipse at 80% 20%,#000,transparent 70%);mask-image:radial-gradient(ellipse at 80% 20%,#000,transparent 70%);}
+.hx-orb{position:absolute;border-radius:50%;filter:blur(46px);opacity:.35;pointer-events:none;animation:hxFloat 9s ease-in-out infinite;}
+.hx-orb.a{width:220px;height:220px;right:-40px;top:-70px;background:var(--accent);}
+.hx-orb.b{width:180px;height:180px;right:200px;bottom:-90px;background:var(--info);animation-delay:-4s;}
+.hx-hero h1{position:relative;margin:0 0 6px;font-size:26px;letter-spacing:-.4px;}
+.hx-hero h1 span{background:linear-gradient(90deg,var(--accent),var(--info),var(--accent));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:hxShine 6s linear infinite;}
+.hx-hero p{position:relative;margin:0 0 20px;color:var(--text-muted);font-size:13.5px;max-width:560px;line-height:1.55;}
+.hx-actions{position:relative;display:flex;flex-wrap:wrap;gap:10px;}
+.hx-act{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 16px;font:600 12.5px 'Inter',sans-serif;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s;}
+.hx-act:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 10px 26px rgba(0,0,0,.22);}
+.hx-act b{font-size:15px;}
+.dashboard-card:nth-child(3)::before{background:linear-gradient(90deg,var(--custom-tag),transparent 70%);}
+.dashboard-card:nth-child(3) .big-number{color:var(--custom-tag);text-shadow:0 0 28px rgba(181,141,241,.3);}
+.dashboard-card:nth-child(4)::before{background:linear-gradient(90deg,var(--success),transparent 70%);}
+.dashboard-card:nth-child(4) .big-number{color:var(--success);text-shadow:0 0 28px rgba(111,207,151,.28);}
+.dashboard-card:nth-child(3){animation-delay:.16s;}.dashboard-card:nth-child(4){animation-delay:.24s;}
+.hx-ver{margin-bottom:20px;animation:hxUp .6s .3s both;}
+.hx-ver-body{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:22px;align-items:center;}
+.hx-ver-chart{position:relative;height:250px;}
+.hx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;}
+.hx-tile{position:relative;overflow:hidden;text-align:left;background:var(--panel-alt);border:1px solid var(--border);border-radius:12px;padding:14px 14px 16px;cursor:pointer;color:var(--text);transition:transform .15s,border-color .15s;animation:hxUp .5s both;}
+.hx-tile:hover{transform:translateY(-3px);border-color:var(--tc);}
+.hx-tile .v{font:700 15px 'JetBrains Mono',monospace;margin-bottom:8px;word-break:break-all;}
+.hx-tile .n{font:700 30px 'JetBrains Mono',monospace;color:var(--tc);line-height:1;}
+.hx-tile .n small{font:500 11px 'Inter',sans-serif;color:var(--text-muted);margin-left:6px;}
+.hx-tile i{position:absolute;left:0;bottom:0;height:3px;background:var(--tc);width:0;transition:width 1s cubic-bezier(.2,.8,.2,1);}
+.hx-tile.unset{border-style:dashed;--tc:var(--text-dim);}
+.hx-seg{display:inline-flex;background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:2px;}
+.hx-seg button{background:none;border:none;color:var(--text-dim);padding:5px 12px;font:500 11.5px 'Inter',sans-serif;border-radius:6px;cursor:pointer;}
+.hx-seg button.active{background:var(--accent-soft);color:var(--accent);}
+.hx-chip-tag{font:600 9.5px 'JetBrains Mono',monospace;letter-spacing:.8px;text-transform:uppercase;margin-left:8px;color:var(--info);}
+.hx-empty{color:var(--text-dim);font-size:13px;padding:30px;text-align:center;grid-column:1/-1;}
+.hx-opt{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-muted);margin-top:14px;}
+.hx-fmt{display:flex;gap:12px;margin-top:18px;}
+.hx-fmt .btn{flex:1;padding:14px;}
+select.hx-sel{width:100%;background:var(--panel-alt);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:11px;font-size:13px;}
+@media(max-width:760px){.hx-ver-body{grid-template-columns:1fr;}.hx-hero{padding:22px;}}
+@media(prefers-reduced-motion:reduce){.hx-orb,.hx-hero h1 span{animation:none;}}
+</style>
 </head>
 <body>
 
@@ -644,6 +695,7 @@ html[data-theme="light"] .dashboard-card:nth-child(2) .big-number{color:#1F6FA0;
       <input type="text" id="searchInput" placeholder="Search clients…" autocomplete="off">
     </div>
     <button class="btn btn-ghost" id="contactBookBtn">Client Contact Book</button>
+    <button class="btn btn-ghost" id="exportBtn">⬇ Export</button>
     <div class="stat" id="clientCountStat">0 clients</div>
     <div class="topbar-spacer"></div>
     <div class="topbar-actions">
@@ -876,6 +928,7 @@ function slugifyInstanceKey(label, client){
   while(existingKeys.includes(key)){ key = base + '_' + n; n++; }
   return key;
 }
+const SW_TYPES = ['training','validation']; // builds that carry a Software instance (version)
 const SERVER_CORE_FIELDS = [
   {key:'serverName', label:'Server username', type:'text'},
   {key:'serverIp', label:'Server IP', type:'text'},
@@ -894,7 +947,7 @@ const SHARED_FIELDS = [
 ];
 function serverFieldKey(prefix, coreKey){ return prefix + coreKey.charAt(0).toUpperCase() + coreKey.slice(1); }
 function allInstanceFieldDescriptors(){
-  const url = [{key:'url', label:'URL', secret:false}];
+  const url = [{key:'url', label:'URL', secret:false},{key:'softwareInstance', label:'Software instance', secret:false}];
   const core = SERVER_CORE_FIELDS.map(f=>({key:f.key, label:f.label, secret:!!f.secret}));
   const multi = [];
   SERVER_COLUMNS.forEach(col=>{
@@ -950,7 +1003,7 @@ const DEFAULT_COMPANY_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACyAA
 
 function emptyInstance(){
   return {
-    mode:'single', isHidden:false, url:'',
+    mode:'single', isHidden:false, url:'', softwareInstance:'',
     serverName:'', serverIp:'', serverPassword:'',
     apiServerName:'', apiServerIp:'', apiServerPassword:'',
     dbServerName:'', dbServerIp:'', dbServerPassword:'',
@@ -1745,6 +1798,7 @@ function renderDashboard(){
 
   renderMainChart(counts);
   renderCompletionChart();
+  hxHomeExtras();
   renderSidebar();
 }
 
@@ -2249,7 +2303,7 @@ function renderMain(){
         ${avatarHtml(client, 48)}
         <div><h1>${escapeHtml(client.name||'Untitled client')}</h1><div class="sub">${filledCount(client)} of ${visibleInstances.length} instances configured${typesLine ? ' · ' + escapeHtml(typesLine) : ''}</div></div>
       </div>
-      <div class="header-actions"><button class="btn btn-ghost" id="viewHistoryBtn">History</button><button class="btn btn-ghost" id="editClientBtn">Edit</button></div>
+      <div class="header-actions"><button class="btn btn-ghost" id="exportClientBtn">⬇ Export</button><button class="btn btn-ghost" id="viewHistoryBtn">History</button><button class="btn btn-ghost" id="editClientBtn">Edit</button></div>
     </div>
     <div class="instances-grid">${visibleInstances.map(t => renderInstanceCard(client, t)).join('')}</div>
     <div class="contacts-section">
@@ -2257,6 +2311,7 @@ function renderMain(){
       ${renderContactsReadOnly(client)}
     </div>`;
   document.getElementById('editClientBtn').addEventListener('click', ()=> openModal(client.id));
+  document.getElementById('exportClientBtn').addEventListener('click', ()=> hxOpenExport(client.id));
   document.getElementById('viewHistoryBtn').addEventListener('click', async ()=>{
     await loadAuditLog();
     document.getElementById('activitySearchInput').value = client.name;
@@ -2371,7 +2426,7 @@ function renderInstanceCard(client, type){
       <span class="instance-tag ${type.tagClass}">${escapeHtml(type.label)}</span>
       ${mode==='multiple' ? `<span style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:1px; color:var(--text-dim); text-transform:uppercase; border:1px solid var(--border); border-radius:4px; padding:2px 6px;">API/WEB + DB</span>` : ''}
     </div>
-    <div class="instance-body">${urlHtml}<div class="divider"></div>${serverHtml}<div class="divider"></div>${sharedHtml}</div>
+    <div class="instance-body">${urlHtml}<div class="divider"></div>${SW_TYPES.includes(type.key) ? kvRow(client, type, {key:'softwareInstance', label:'Software instance'}, inst.softwareInstance||'') + '<div class="divider"></div>' : ''}${serverHtml}<div class="divider"></div>${sharedHtml}</div>
   </div>`;
 }
 
@@ -2446,7 +2501,8 @@ function buildInstancePanesHTML(client){
       serverHtml = SERVER_CORE_FIELDS.map(f => fieldInputHtml(t, f, inst[f.key])).join('');
     }
     const sharedHtml = SHARED_FIELDS.map(f => fieldInputHtml(t, f, inst[f.key])).join('');
-    return `<div class="instance-pane ${t.key===activeTab?'active':''}" data-pane="${escapeHtml(t.key)}">${modeToggleHtml}${urlHtml}${serverHtml}${sharedHtml}</div>`;
+    const swHtml = SW_TYPES.includes(t.key) ? `<div class="form-row"><label class="field-label">Software instance <span style="text-transform:none;letter-spacing:0;color:var(--text-dim);font-weight:400;">(version, e.g. v3.0)</span></label><input type="text" list="hxVersions" placeholder="e.g. v3.0" id="field_${t.key}_softwareInstance" data-instance="${escapeHtml(t.key)}" data-field="softwareInstance" value="${escapeHtml(inst.softwareInstance||'')}"></div>` : '';
+    return `<div class="instance-pane ${t.key===activeTab?'active':''}" data-pane="${escapeHtml(t.key)}">${modeToggleHtml}${urlHtml}${swHtml}${serverHtml}${sharedHtml}</div>`;
   }).join('');
 }
 function commitAllInstancePaneValues(){
@@ -2623,6 +2679,7 @@ function openModal(clientId){
   document.getElementById('modalTitle').textContent = editingClientId ? 'Edit client' : 'New client';
   document.getElementById('clientNameInput').value = client.name || '';
   window.__modalClient = client;
+  hxRefreshVersionList();
   rebuildInstanceTabsAndPanes();
   document.getElementById('deleteClientBtn').classList.toggle('hidden', !(editingClientId && currentUserRole === 'admin'));
   document.getElementById('clientLogoInput').value = '';
@@ -3016,6 +3073,219 @@ checkExistingSession();
   new MutationObserver(()=>{ if(screen.style.display!=='none'){ resize(); start(); } }).observe(screen,{attributes:true,attributeFilter:['style']});
   resize(); start();
 })();
+</script>
+
+<datalist id="hxVersions"></datalist>
+<script>
+/* ================= SOFTWARE INSTANCE DASHBOARD, HOME EXTRAS, EXPORT ================= */
+let hxBuild = 'all';
+const HX_COLORS = ['#2E9BE0','#F2A93B','#2FBE85','#F1573F','#9B5DE5','#14B8B4','#F2884B','#E0468F','#5C7099','#A3B93A'];
+const HX_LABEL = {training:'Training', validation:'Validation'};
+function hxCollect(filter){
+  const map = {}, unset = [];
+  clients.forEach(c=>{
+    let any = false;
+    SW_TYPES.forEach(k=>{
+      if(filter !== 'all' && filter !== k) return;
+      const inst = c.instances && c.instances[k];
+      if(!inst || inst.isHidden) return;
+      const v = (inst.softwareInstance||'').trim(); if(!v) return;
+      any = true;
+      const e = map[v.toLowerCase()] || (map[v.toLowerCase()] = {label:v, byClient:{}});
+      (e.byClient[c.id] || (e.byClient[c.id] = {client:c, builds:[]})).builds.push(HX_LABEL[k]);
+    });
+    if(!any) unset.push({client:c, builds:[]});
+  });
+  const rows = Object.values(map).map(e=>({label:e.label, items:Object.values(e.byClient)}))
+    .sort((a,b)=>b.items.length-a.items.length || a.label.localeCompare(b.label,undefined,{numeric:true}));
+  return {rows, unset};
+}
+function hxRefreshVersionList(){
+  const dl = document.getElementById('hxVersions'); if(!dl) return;
+  dl.innerHTML = hxCollect('all').rows.map(r=>`<option value="${escapeHtml(r.label)}"></option>`).join('');
+}
+function hxShowClients(title, items){
+  document.getElementById('chartClientsTitle').textContent = title;
+  document.getElementById('chartClientsSub').textContent = `${items.length} customer${items.length===1?'':'s'}${hxBuild==='all'?'':' · '+HX_LABEL[hxBuild]+' builds only'}`;
+  const body = document.getElementById('chartClientsListBody');
+  body.innerHTML = items.length ? items.map(it=>`<div class="chart-client-chip" data-client-id="${escapeHtml(it.client.id)}">${escapeHtml(it.client.name||'Untitled client')}${it.builds.length?`<span class="hx-chip-tag">${it.builds.join(' + ')}</span>`:''}</div>`).join('') : '<div class="contacts-empty">No customers.</div>';
+  body.querySelectorAll('.chart-client-chip').forEach(ch=>ch.addEventListener('click',()=>{
+    document.getElementById('chartClientsOverlay').style.display='none'; goToClientDetails(ch.dataset.clientId);
+  }));
+  document.getElementById('chartClientsOverlay').style.display='flex';
+}
+function hxHomeExtras(){
+  const dv = document.getElementById('dashboardView'); if(!dv) return;
+  const hr = new Date().getHours(), greet = hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  const hero = document.createElement('div'); hero.className = 'hx-hero';
+  hero.innerHTML = `<div class="hx-orb a"></div><div class="hx-orb b"></div>
+    <h1>${greet}${currentUsername?', <span>'+escapeHtml(currentUsername)+'</span>':''} 👋</h1>
+    <p>Your vault at a glance: customers, application footprint and which software versions are running where.</p>
+    <div class="hx-actions">
+      <button class="hx-act" data-a="new"><b>＋</b> New client</button>
+      <button class="hx-act" data-a="book"><b>☎</b> Contact book</button>
+      <button class="hx-act" data-a="export"><b>⬇</b> Export to Excel / Word</button>
+      <button class="hx-act" data-a="log"><b>◷</b> Activity log</button>
+    </div>`;
+  hero.querySelectorAll('.hx-act').forEach(b=>b.addEventListener('click',()=>{
+    ({new:'newClientBtn',book:'contactBookBtn',export:'exportBtn',log:'activityBtn'})[b.dataset.a] && document.getElementById(({new:'newClientBtn',book:'contactBookBtn',export:'exportBtn',log:'activityBtn'})[b.dataset.a]).click();
+  }));
+  dv.insertBefore(hero, dv.firstChild);
+
+  // extra stat cards
+  const all = hxCollect('all');
+  const sum = dv.querySelector('.dashboard-summary');
+  let cfg = 0; clients.forEach(c=>{ cfg += filledCount(c); });
+  if(sum){
+    sum.insertAdjacentHTML('beforeend', `
+      <div class="dashboard-card"><h3>Software Versions</h3><p class="big-number">${all.rows.length}</p><div class="sub-text">Distinct versions in use</div></div>
+      <div class="dashboard-card"><h3>Instances Configured</h3><p class="big-number">${cfg}</p><div class="sub-text">Across all clients</div></div>`);
+  }
+
+  // version panel
+  const panel = document.createElement('div'); panel.className = 'chart-container hx-ver';
+  dv.insertBefore(panel, sum ? sum.nextSibling : null);
+  const draw = ()=>{
+    if(dashboardCharts.versions){ try{dashboardCharts.versions.destroy();}catch(e){} dashboardCharts.versions = null; }
+    const {rows, unset} = hxCollect(hxBuild);
+    const max = Math.max(1, ...rows.map(r=>r.items.length), unset.length);
+    panel.innerHTML = `
+      <div class="chart-head"><h3>Software instance versions</h3>
+        <div class="hx-seg">${['all','training','validation'].map(k=>`<button data-b="${k}" class="${hxBuild===k?'active':''}">${k==='all'?'All builds':HX_LABEL[k]}</button>`).join('')}</div></div>
+      <div class="hx-ver-body">
+        <div class="hx-ver-chart"><canvas id="hxVerChart"></canvas></div>
+        <div class="hx-tiles">${rows.length||unset.length ? rows.map((r,i)=>`<button class="hx-tile" data-i="${i}" style="--tc:${HX_COLORS[i%HX_COLORS.length]};animation-delay:${i*.05}s"><div class="v">${escapeHtml(r.label)}</div><div class="n">${r.items.length}<small>customer${r.items.length===1?'':'s'}</small></div><i data-w="${Math.round(r.items.length/max*100)}"></i></button>`).join('')
+          + (unset.length?`<button class="hx-tile unset" data-i="u"><div class="v">Not set</div><div class="n">${unset.length}<small>customer${unset.length===1?'':'s'}</small></div><i data-w="${Math.round(unset.length/max*100)}"></i></button>`:'')
+          : '<div class="hx-empty">No software instance versions entered yet. Add one when editing a client\'s Training or Validation build.</div>'}</div>
+      </div>
+      <div class="chart-hint">Click a version to see which customers are on it</div>`;
+    panel.querySelectorAll('.hx-seg button').forEach(b=>b.addEventListener('click',()=>{ hxBuild=b.dataset.b; draw(); }));
+    panel.querySelectorAll('.hx-tile').forEach(t=>t.addEventListener('click',()=>{
+      if(t.dataset.i==='u') return hxShowClients('Version not set', unset);
+      const r = rows[+t.dataset.i]; hxShowClients('Version ' + r.label, r.items);
+    }));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>panel.querySelectorAll('.hx-tile i').forEach(i=>i.style.width=i.dataset.w+'%')));
+    if(rows.length && window.Chart){
+      dashboardCharts.versions = new Chart(document.getElementById('hxVerChart'), {
+        type:'doughnut',
+        data:{labels:rows.map(r=>r.label), datasets:[{data:rows.map(r=>r.items.length), backgroundColor:rows.map((r,i)=>HX_COLORS[i%HX_COLORS.length]), borderColor:currentTheme==='light'?'#fff':'#161920', borderWidth:2, hoverOffset:8}]},
+        options:{responsive:true, maintainAspectRatio:false, cutout:'62%',
+          onClick:(e,el)=>{ if(el.length){ const r=rows[el[0].index]; hxShowClients('Version '+r.label, r.items); } },
+          onHover:(e,el)=>{ e.native.target.style.cursor = el.length?'pointer':'default'; },
+          plugins:{legend:{position:'bottom',labels:{color:chartTextColorStrong(),boxWidth:10,font:{size:11}}}}}
+      });
+    }
+  };
+  draw();
+}
+
+/* ---------------- EXPORT (Excel / Word) ---------------- */
+function hxRows(client, pw){
+  const types = getInstanceTypes(client).filter(t=>!((client.instances||{})[t.key]||{}).isHidden);
+  const defs = [['Software instance','softwareInstance',1],['URL','url',1],['Layout',null,1],
+    ['Server username','serverName',1],['Server IP','serverIp',1],['Server password','serverPassword',1,1],
+    ['API / Web username','apiServerName'],['API / Web IP','apiServerIp'],['API / Web password','apiServerPassword',0,1],
+    ['Database username','dbServerName'],['Database IP','dbServerIp'],['Database password','dbServerPassword',0,1],
+    ['VPN name','vpnName',1],['VPN username','vpnUsername',1],['VPN password','vpnPassword',1,1],
+    ['Connection process','connectionProcess',1],['Notes','notes',1]];
+  const val = (t,d)=>{
+    const inst = (client.instances||{})[t.key] || {};
+    if(d[1]===null) return (inst.mode==='multiple') ? 'Multiple (API/Web + DB)' : 'Single';
+    if(d[1]==='softwareInstance' && !SW_TYPES.includes(t.key)) return '';
+    if(d[3] && !pw) return inst[d[1]] ? '••••••' : '';
+    return String(inst[d[1]]||'');
+  };
+  const rows = defs.map(d=>[d[0], ...types.map(t=>val(t,d))]).filter((r,i)=>defs[i][2] || r.slice(1).some(v=>v));
+  return {head:['Field', ...types.map(t=>t.label)], rows};
+}
+function hxContacts(c){ return (c.contacts||[]).map(x=>[x.name||'',x.designation||'',x.phone||'',x.email||'']); }
+function hxDownload(blob, name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
+function hxSheetName(n, used){
+  let b = (n||'Client').replace(/[\\\/\?\*\[\]:]/g,' ').trim().slice(0,28) || 'Client', k=b, i=2;
+  while(used.has(k.toLowerCase())) k = b.slice(0,27)+i++; used.add(k.toLowerCase()); return k;
+}
+async function hxExcel(list, pw){
+  if(!window.ExcelJS){ showToast('Excel library failed to load'); return; }
+  const wb = new ExcelJS.Workbook(); wb.creator = 'Client Server Vault'; wb.created = new Date();
+  const NAVY='FF1F2A44', GOLD='FFE9B44C', BAND='FFF4F6FA', LINE='FFD5DAE3';
+  const border = {top:{style:'thin',color:{argb:LINE}},left:{style:'thin',color:{argb:LINE}},bottom:{style:'thin',color:{argb:LINE}},right:{style:'thin',color:{argb:LINE}}};
+  const headRow = r=>{ r.eachCell(c=>{ c.font={bold:true,color:{argb:'FFFFFFFF'},size:11}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}}; c.border=border; c.alignment={vertical:'middle',wrapText:true}; }); r.height=22; };
+  const bodyRow = (r,i)=>{ r.eachCell({includeEmpty:true},(c,n)=>{ c.border=border; c.alignment={vertical:'top',wrapText:true}; if(i%2) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:BAND}}; if(n===1) c.font={bold:true}; }); };
+  const section = (ws,text,cols)=>{ const r=ws.addRow([text]); ws.mergeCells(r.number,1,r.number,cols); const c=r.getCell(1); c.font={bold:true,size:12,color:{argb:NAVY}}; c.border={bottom:{style:'medium',color:{argb:GOLD}}}; r.height=22; };
+
+  // Summary
+  const used = new Set(['summary']);
+  const sm = wb.addWorksheet('Summary',{views:[{state:'frozen',ySplit:4}]});
+  sm.columns=[{width:30},{width:28},{width:22},{width:22},{width:22},{width:14}];
+  sm.mergeCells('A1:F1'); sm.getCell('A1').value='Client Server Vault — Customer Export'; sm.getCell('A1').font={bold:true,size:16,color:{argb:NAVY}};
+  sm.mergeCells('A2:F2'); sm.getCell('A2').value=`Generated ${new Date().toLocaleString()} · ${list.length} customer${list.length===1?'':'s'}`; sm.getCell('A2').font={italic:true,color:{argb:'FF6B7385'}};
+  sm.addRow([]); headRow(sm.addRow(['Customer','Applications','Training version','Validation version','Production','Completion %']));
+  list.forEach((c,i)=>{
+    const g=k=>((c.instances||{})[k]||{});
+    const r=sm.addRow([c.name||'Untitled',(c.applicationTypes||[]).join(', '),g('training').softwareInstance||'',g('validation').softwareInstance||'',(g('production').url||g('production').serverIp)?'Configured':'—',computeCompletionPercent(c)/100]);
+    bodyRow(r,i); r.getCell(6).numFmt='0%';
+  });
+  sm.autoFilter={from:'A4',to:'F4'};
+  // Version table
+  sm.addRow([]); section(sm,'Customers per software instance version',6);
+  headRow(sm.addRow(['Version','Customers','Customer names']));
+  const vs = hxCollect('all').rows; vs.forEach((v,i)=>bodyRow(sm.addRow([v.label,v.items.length,v.items.map(x=>x.client.name).join(', ')]),i));
+
+  // One sheet per customer
+  list.forEach(c=>{
+    const ws = wb.addWorksheet(hxSheetName(c.name,used));
+    const t = hxRows(c,pw), cols = Math.max(t.head.length,4);
+    ws.columns = Array.from({length:cols},(_,i)=>({width:i===0?26:40}));
+    ws.mergeCells(1,1,1,cols); const h=ws.getCell('A1'); h.value=c.name||'Untitled client'; h.font={bold:true,size:16,color:{argb:NAVY}};
+    ws.mergeCells(2,1,2,cols); ws.getCell('A2').value='Applications: '+((c.applicationTypes||[]).join(', ')||'—'); ws.getCell('A2').font={color:{argb:'FF6B7385'}};
+    ws.addRow([]); section(ws,'Instance details',cols); headRow(ws.addRow(t.head));
+    t.rows.forEach((r,i)=>bodyRow(ws.addRow(r),i));
+    ws.addRow([]); section(ws,'Contact information',cols); headRow(ws.addRow(['Name','Designation','Phone','Email']));
+    const ct = hxContacts(c); (ct.length?ct:[['—','','','']]).forEach((r,i)=>bodyRow(ws.addRow(r),i));
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  hxDownload(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `client-vault-${list.length===1?(list[0].name||'client').replace(/[^\w-]+/g,'_'):'all-customers'}-${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+function hxWord(list, pw){
+  const th='background:#1F2A44;color:#fff;padding:6px 8px;border:1px solid #D5DAE3;text-align:left;font-size:10pt;';
+  const td=(i,b)=>`padding:6px 8px;border:1px solid #D5DAE3;vertical-align:top;font-size:10pt;${i%2?'background:#F4F6FA;':''}${b?'font-weight:bold;':''}`;
+  const tbl=(head,rows)=>`<table style="border-collapse:collapse;width:100%;margin:6px 0 16px;"><tr>${head.map(h=>`<th style="${th}">${escapeHtml(h)}</th>`).join('')}</tr>${rows.map((r,i)=>`<tr>${r.map((v,j)=>`<td style="${td(i,j===0)}">${escapeHtml(v).replace(/\n/g,'<br>')||'&nbsp;'}</td>`).join('')}</tr>`).join('')}</table>`;
+  const h2='color:#1F2A44;border-bottom:2px solid #E9B44C;padding-bottom:3px;font-size:13pt;';
+  const body = list.map((c,idx)=>{
+    const t=hxRows(c,pw), ct=hxContacts(c);
+    return `<div style="${idx?'page-break-before:always;':''}"><h1 style="color:#1F2A44;font-size:20pt;margin:0 0 4px;">${escapeHtml(c.name||'Untitled client')}</h1>
+      <p style="color:#6B7385;margin:0 0 12px;">Applications: ${escapeHtml((c.applicationTypes||[]).join(', ')||'—')}</p>
+      <h2 style="${h2}">Instance details</h2>${tbl(t.head,t.rows)}
+      <h2 style="${h2}">Contact information</h2>${ct.length?tbl(['Name','Designation','Phone','Email'],ct):'<p>No contacts entered.</p>'}</div>`;
+  }).join('');
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Client export</title><style>@page{size:landscape;margin:1.5cm;}body{font-family:Calibri,Arial,sans-serif;}</style></head><body>
+    <p style="color:#6B7385;font-size:9pt;">Client Server Vault · generated ${new Date().toLocaleString()}</p>${body}</body></html>`;
+  hxDownload(new Blob(['\ufeff',html],{type:'application/msword'}), `client-vault-${list.length===1?(list[0].name||'client').replace(/[^\w-]+/g,'_'):'all-customers'}-${new Date().toISOString().slice(0,10)}.doc`);
+}
+function hxOpenExport(preId){
+  let ov = document.getElementById('hxExportOverlay');
+  if(!ov){
+    ov = document.createElement('div'); ov.className='modal-overlay'; ov.id='hxExportOverlay';
+    ov.innerHTML = `<div class="modal" style="max-width:460px;"><h2>Export customer details</h2>
+      <div class="modal-sub">Everything entered is exported as formatted tables — one section per customer.</div>
+      <label class="field-label">Customer</label><select class="hx-sel" id="hxExpClient"></select>
+      <label class="hx-opt"><input type="checkbox" id="hxExpPw" checked> Include passwords in the file (plain text)</label>
+      <div class="hx-fmt"><button class="btn btn-primary" id="hxExpXlsx">Excel (.xlsx)</button><button class="btn btn-ghost" id="hxExpDoc">Word (.doc)</button></div>
+      <div class="modal-footer"><div></div><div class="modal-footer-right"><button class="btn btn-ghost" id="hxExpClose">Close</button></div></div></div>`;
+    document.body.appendChild(ov);
+    const close=()=>ov.style.display='none';
+    ov.addEventListener('click',e=>{ if(e.target===ov) close(); });
+    ov.querySelector('#hxExpClose').addEventListener('click',close);
+    const pick=()=>{ const v=ov.querySelector('#hxExpClient').value; const l = v==='all' ? [...clients].sort((a,b)=>(a.name||'').localeCompare(b.name||'')) : clients.filter(c=>c.id===v); return {l, pw:ov.querySelector('#hxExpPw').checked}; };
+    ov.querySelector('#hxExpXlsx').addEventListener('click',async()=>{ const {l,pw}=pick(); if(!l.length) return showToast('No customers to export'); await hxExcel(l,pw); close(); });
+    ov.querySelector('#hxExpDoc').addEventListener('click',()=>{ const {l,pw}=pick(); if(!l.length) return showToast('No customers to export'); hxWord(l,pw); close(); });
+  }
+  const sel = ov.querySelector('#hxExpClient');
+  sel.innerHTML = `<option value="all">All customers (${clients.length})</option>` + [...clients].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name||'Untitled client')}</option>`).join('');
+  if(preId) sel.value = preId;
+  ov.style.display='flex';
+}
+document.getElementById('exportBtn').addEventListener('click',()=>hxOpenExport(selectedClientId));
 </script>
 </body>
 </html>
