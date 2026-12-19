@@ -662,6 +662,41 @@ select.hx-sel{width:100%;background:var(--panel-alt);border:1px solid var(--bord
 .instance-card:hover,.contact-card:hover{box-shadow:0 18px 44px -18px rgba(0,0,0,.5),0 0 0 1px var(--accent-soft);}
 @media(prefers-reduced-motion:reduce){.hx-rv{opacity:1!important;transform:none!important;filter:none;}.hx-led,.btn::after{animation:none;transition:none;}}
 </style>
+
+<style>
+/* ===== SCROLL FIX (whole app) =====
+   The app is a fixed-height shell: topbar on top, then sidebar + main which each scroll
+   on their own. Login / pending screens scroll on their own too. */
+html,body{height:100%; overflow:hidden; overscroll-behavior:none;}
+body{min-height:0;}
+
+/* App shell */
+#appScreen{height:100vh; height:100dvh; min-height:0; overflow:hidden;}
+#appScreen .layout{flex:1 1 auto; min-height:0; overflow:hidden;}
+#appScreen .sidebar{min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;}
+#appScreen .main{min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;}
+.topbar{flex:0 0 auto;}
+
+/* Login + pending screens: allow scrolling on short windows */
+#loginScreen, #pendingScreen{height:100%; min-height:0; overflow-y:auto; overflow-x:hidden; align-items:flex-start; -webkit-overflow-scrolling:touch;}
+#loginScreen .login-card, #pendingScreen .login-card{margin:auto;}
+
+/* Modals scroll, and don't leak wheel events to the page behind */
+.modal-overlay{overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;}
+#activityList, #activeList, #pendingList, #resetList, #contactBookListWrap, #chartClientsListBody, #appTypeDropdownPanel{overscroll-behavior:contain;}
+
+/* Nested scroll areas hand the wheel back to the page when they reach their end */
+#dashCompletionChartWrap{overscroll-behavior:auto;}
+
+/* 3D charts: never swallow vertical scroll gestures */
+.chart-3d-wrapper, .chart-3d-wrapper canvas{touch-action:pan-y;}
+
+@media (max-width:820px){
+  #appScreen .layout{flex-direction:column;}
+  #appScreen .sidebar{flex:0 0 auto; max-height:180px;}
+  #appScreen .main{flex:1 1 auto;}
+}
+</style>
 </head>
 <body>
 
